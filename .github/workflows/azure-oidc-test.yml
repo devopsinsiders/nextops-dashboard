@@ -1,0 +1,60 @@
+
+name: Azure OIDC Authentication Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Select target environment
+        required: true
+        type: choice
+        options:
+          - dev
+          - qa
+
+permissions: {}
+
+jobs:
+  authentication-test:
+    name: Azure and ACR Authentication
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    environment: ${{ inputs.target_environment }}
+
+    permissions:
+      id-token: write
+
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      ACR_LOGIN_SERVER: ${{ vars.ACR_LOGIN_SERVER }}
+      AZURE_CORE_OUTPUT: none
+
+    steps:
+      - name: Azure Login using OIDC
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify Azure Authentication
+        run: |
+          az account show --output none
+          echo "Azure OIDC authentication successful"
+
+      - name: Login to Azure Container Registry
+        run: |
+          az acr login --name "$ACR_NAME"
+          echo "ACR authentication successful"
+
+      - name: Cleanup Docker credentials
+        if: always()
+        run: |
+          docker logout "$ACR_LOGIN_SERVER"
+
+      - name: Authentication Test Summary
+        run: |
+          echo "Azure and ACR authentication successful"
+          echo "No Docker images pushed"
+          echo "No VM deployment performed"
